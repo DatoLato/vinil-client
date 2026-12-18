@@ -31,8 +31,4 @@ lib/features/
   settings/          базовый URL CRM (SharedPreferences)
 ```
 
-## Замечания
-- PATCH шлёт только изменённые не-null поля (частичное обновление), snake_case.
-- digitized=true CRM проставляет digitized_at сам; повторный PATCH его не трогает — так и шлём.
-- Код не компилировался и не запускался (по договорённости); перед первым запуском:
-  flutter pub get, при конфликтах версий пакетов поправь pubspec под свой Flutter SDK.
+
