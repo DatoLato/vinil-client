@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/theme.dart';
 import '../bloc/copy_detail_bloc.dart';
 import '../models/copy.dart';
 
@@ -135,7 +137,7 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (release != null)
-                _ReleaseCard(release: release)
+                _ReleaseCard(release: release, copyId: copy.id)
               else
                 Text(
                   'Релиз не загружен (barcode ${copy.barcode})',
@@ -258,9 +260,10 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
 }
 
 class _ReleaseCard extends StatelessWidget {
-  const _ReleaseCard({required this.release});
+  const _ReleaseCard({required this.release, required this.copyId});
 
   final VinylRelease release;
+  final int copyId;
 
   @override
   Widget build(BuildContext context) {
@@ -276,15 +279,27 @@ class _ReleaseCard extends StatelessWidget {
               children: [
                 cover == null
                     ? const Icon(Icons.album, size: 72)
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          cover,
-                          width: 96,
-                          height: 96,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const Icon(Icons.album, size: 72),
+                    : GestureDetector(
+                        onTap: () => _openFullCover(context, cover, copyId),
+                        child: Hero(
+                          tag: 'vinyl-cover-$copyId',
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: CachedNetworkImage(
+                              imageUrl: cover,
+                              width: 96,
+                              height: 96,
+                              fit: BoxFit.cover,
+                              fadeInDuration: const Duration(milliseconds: 150),
+                              placeholder: (_, __) => const ColoredBox(
+                                  color: VinylPalette.surfaceVariant),
+                              errorWidget: (_, __, ___) => const ColoredBox(
+                                color: VinylPalette.surfaceVariant,
+                                child: Icon(Icons.album,
+                                    size: 48, color: VinylPalette.accentDim),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                 const SizedBox(width: 12),
@@ -355,6 +370,65 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+    );
+  }
+}
+
+/// Полноэкранный просмотр обложки: Hero-перелёт из карточки,
+/// пинч-зум через InteractiveViewer, тап — закрыть.
+void _openFullCover(BuildContext context, String url, int copyId) {
+  Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black87,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, __, ___) => _CoverPage(url: url, tag: 'vinyl-cover-$copyId'),
+      transitionsBuilder: (_, animation, __, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
+  );
+}
+
+class _CoverPage extends StatelessWidget {
+  const _CoverPage({required this.url, required this.tag});
+
+  final String url;
+  final String tag;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTap: () => Navigator.of(context).pop(),
+        child: Center(
+          child: Hero(
+            tag: tag,
+            child: InteractiveViewer(
+              maxScale: 4,
+              child: CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.contain,
+                placeholder: (_, __) => const Center(
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                errorWidget: (_, __, ___) => const Icon(Icons.album,
+                    size: 64, color: VinylPalette.accentDim),
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'Коснись, чтобы закрыть · щипок — зум',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white38, fontSize: 12),
+          ),
+        ),
+      ),
     );
   }
 }

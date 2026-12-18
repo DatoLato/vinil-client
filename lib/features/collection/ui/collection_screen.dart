@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vinyl_client/features/collection/data/copies_repository.dart';
@@ -387,27 +388,36 @@ class _CopyTile extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: VinylPalette.surfaceVariant,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              // Hero — плавный переход обложки в полноэкранный просмотр.
+              Hero(
+                tag: 'vinyl-cover-${copy.id}',
                 child: thumb == null
-                    ? const Icon(Icons.album,
-                        size: 28, color: VinylPalette.accentDim)
+                    ? Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: VinylPalette.surfaceVariant,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.album,
+                            size: 28, color: VinylPalette.accentDim),
+                      )
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.network(
-                          thumb,
+                        child: CachedNetworkImage(
+                          imageUrl: thumb,
                           width: 56,
                           height: 56,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(
-                              Icons.album,
-                              size: 28,
-                              color: VinylPalette.accentDim),
+                          fadeInDuration: const Duration(milliseconds: 150),
+                          placeholder: (_, __) =>
+                              const ColoredBox(
+                                  color: VinylPalette.surfaceVariant),
+                          errorWidget: (_, __, ___) => const ColoredBox(
+                            color: VinylPalette.surfaceVariant,
+                            child: Icon(Icons.album,
+                                size: 28, color: VinylPalette.accentDim),
+                          ),
                         ),
                       ),
               ),
