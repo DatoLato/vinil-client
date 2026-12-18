@@ -12,6 +12,8 @@ class ApiException implements Exception {
     switch (statusCode) {
       case 400:
         return 'Сервер отверг данные: $message';
+      case 401:
+        return 'Требуется вход: $message';
       case 404:
         return 'Релиз не найден в Discogs';
       case 429:
@@ -30,11 +32,24 @@ class ApiException implements Exception {
 /// Тонкая обёртка над http.Client. Базовый URL читается на каждый запрос,
 /// чтобы смена адреса в настройках не требовала пересоздания зависимостей.
 class ApiClient {
-  ApiClient({required this.baseUrlProvider, http.Client? client})
-      : _client = client ?? http.Client();
+  ApiClient({
+    required this.baseUrlProvider,
+    http.Client? client,
+    this.authTokenProvider,
+  }) : _client = client ?? http.Client();
 
   final String Function() baseUrlProvider;
   final http.Client _client;
+
+  /// Токен читается на каждый запрос: логин/лог-аут подхватываются
+  /// без пересоздания клиента.
+  final String Function()? authTokenProvider;
+
+  Map<String, String> _authHeaders() {
+    final token = authTokenProvider?.call() ?? '';
+    if (token.isEmpty) return const {};
+    return {'Authorization': 'Bearer $token'};
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) {
     final base = baseUrlProvider().trim().replaceAll(RegExp(r'/+$'), '');
@@ -72,12 +87,15 @@ class ApiClient {
   }
 
   Future<dynamic> get(String path, [Map<String, String>? query]) =>
-      _send(() => _client.get(_uri(path, query)));
+      _send(() => _client.get(_uri(path), headers: _authHeaders()));
 
   Future<dynamic> post(String path, Object? body) => _send(
         () => _client.post(
           _uri(path),
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            ..._authHeaders(),
+          },
           body: jsonEncode(body),
         ),
       );
@@ -85,12 +103,15 @@ class ApiClient {
   Future<dynamic> patch(String path, Object? body) => _send(
         () => _client.patch(
           _uri(path),
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            ..._authHeaders(),
+          },
           body: jsonEncode(body),
         ),
       );
 
   Future<void> delete(String path) async {
-    await _send(() => _client.delete(_uri(path)));
+    await _send(() => _client.delete(_uri(path), headers: _authHeaders()));
   }
 }

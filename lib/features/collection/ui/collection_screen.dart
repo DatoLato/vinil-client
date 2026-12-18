@@ -7,6 +7,8 @@ import 'package:vinyl_client/features/collection/data/copies_repository.dart';
 
 import '../../../core/theme.dart';
 import '../../../core/ui/states.dart';
+import '../../auth/data/auth_repository.dart';
+import '../../auth/ui/login_screen.dart';
 import '../../export/bloc/export_bloc.dart';
 import '../../scan/ui/scan_screen.dart';
 import '../bloc/collection_bloc.dart';
@@ -172,6 +174,35 @@ class _CollectionViewState extends State<_CollectionView> {
               builder: (context, state) {
                 // Ошибка первой загрузки — заглушка вместо пустого экрана.
                 if (state.phase == 'failure' && state.copies.isEmpty) {
+                  // 401 — токен истёк или сброшен на сервере: логинимся заново.
+                  if (state.failureCode == 401) {
+                    return VinylErrorState(
+                      message: 'Сессия истекла — войди заново',
+                      onRetry: () => context
+                          .read<CollectionBloc>()
+                          .add(const CollectionRefreshed()),
+                      actionLabel: 'Войти заново',
+                      onAction: () async {
+                        await context.read<AuthRepository>().logout();
+                        if (context.mounted) {
+                          final authRepo = context.read<AuthRepository>();
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                                builder: (_) => LoginScreen(
+                                      onLoggedIn: () =>
+                                          Navigator.of(context)
+                                              .pushReplacement(
+                                            MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const CollectionScreen()),
+                                          ),
+                                      username: authRepo.username,
+                                    )),
+                          );
+                        }
+                      },
+                    );
+                  }
                   return VinylErrorState(
                     message: state.failure ?? 'Неизвестная ошибка',
                     onRetry: () => context

@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/api_client.dart';
 import 'core/theme.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/auth/ui/login_screen.dart';
 import 'features/collection/data/copies_repository.dart';
 import 'features/collection/ui/collection_screen.dart';
 import 'features/settings/data/settings_repository.dart';
@@ -21,14 +23,21 @@ class VinylApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // baseUrlProvider — функция: смена адреса в настройках подхватывается
+    // baseUrlProvider и токен — функции: смена адреса/лог-ина подхватывается
     // на каждом запросе без пересоздания репозиториев.
-    final api = ApiClient(baseUrlProvider: () => settings.crmBaseUrl);
+    final api = ApiClient(
+      baseUrlProvider: () => settings.crmBaseUrl,
+      authTokenProvider: () => settings.authToken,
+    );
     final copiesRepository = CopiesRepository(api);
+    final authRepository = AuthRepository(api, settings);
 
-    return RepositoryProvider.value(
-      value: copiesRepository,
-      // Провайдер стоит ВЫШЕ MaterialApp — значит, виден во всех маршрутах:
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: copiesRepository),
+        RepositoryProvider.value(value: authRepository),
+      ],
+      // Провайдеры стоят ВЫШЕ MaterialApp — значит, видны во всех маршрутах:
       // home, /settings и любых Navigator.push, включая ScanScreen.
       child: MaterialApp(
         title: 'Vinyl Catalog',
@@ -36,7 +45,15 @@ class VinylApp extends StatelessWidget {
         routes: {
           '/settings': (_) => SettingsScreen(settings: settings),
         },
-        home: const CollectionScreen(),
+        // Нет токена — сначала вход/регистрация.
+        home: authRepository.isLoggedIn
+            ? CollectionScreen()
+            : LoginScreen(
+                onLoggedIn: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => CollectionScreen()),
+                ),
+                username: authRepository.username,
+              ),
       ),
     );
   }

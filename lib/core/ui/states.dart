@@ -135,18 +135,22 @@ class VinylEmptyState extends StatelessWidget {
 }
 
 /// Ошибка загрузки: человеческий текст + «Повторить»,
-/// для сетевых проблем — дополнительная кнопка «Настройки».
+/// для сетевых проблем — «Настройки», для 401 — своя кнопка.
 class VinylErrorState extends StatelessWidget {
   const VinylErrorState({
     super.key,
     required this.message,
     required this.onRetry,
     this.onOpenSettings,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String message;
   final VoidCallback onRetry;
   final VoidCallback? onOpenSettings;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +186,14 @@ class VinylErrorState extends StatelessWidget {
                 onPressed: onOpenSettings,
                 icon: const Icon(Icons.settings_outlined),
                 label: const Text('Открыть настройки'),
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: onAction,
+                icon: const Icon(Icons.login),
+                label: Text(actionLabel!),
               ),
             ],
           ],
