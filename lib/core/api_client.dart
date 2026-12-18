@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
@@ -51,6 +52,10 @@ class ApiClient {
     return {'Authorization': 'Bearer $token'};
   }
 
+  /// Таймаут на каждый запрос: без него при недоступном сервере
+  /// спиннер крутится бесконечно.
+  static const _requestTimeout = Duration(seconds: 15);
+
   Uri _uri(String path, [Map<String, String>? query]) {
     final base = baseUrlProvider().trim().replaceAll(RegExp(r'/+$'), '');
     return Uri.parse('$base$path').replace(queryParameters: query);
@@ -61,7 +66,10 @@ class ApiClient {
   ) async {
     http.Response response;
     try {
-      response = await action();
+      response = await action().timeout(_requestTimeout);
+    } on TimeoutException {
+      throw ApiException(
+          message: 'сервер не отвечает уже 15 секунд — проверь доступность CRM извне');
     } catch (_) {
       throw ApiException(message: 'не удалось подключиться к серверу');
     }
