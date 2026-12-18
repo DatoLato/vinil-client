@@ -2,31 +2,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config.dart';
 
-/// Хранит базовый URL CRM. Меняется в настройках приложения,
-/// ApiClient подхватывает значение на каждом запросе.
+/// Хранит токен/имя пользователя. Базовый URL CRM захардкожен в
+/// AppConfig.defaultCrmBaseUrl: если когда-нибудь понадобится гибкость — верни
+/// чтение из _prefs, как раньше (stored ?? default).
 class SettingsRepository {
   SettingsRepository._(this._prefs);
 
   static Future<SettingsRepository> load() async =>
       SettingsRepository._(await SharedPreferences.getInstance());
 
-  static const _crmKey = 'crm_base_url';
   static const _authTokenKey = 'auth_token';
   static const _authUsernameKey = 'auth_username';
 
   final SharedPreferences _prefs;
 
-  String get crmBaseUrl {
-    final stored = _prefs.getString(_crmKey);
-    return (stored == null || stored.isEmpty)
-        ? AppConfig.defaultCrmBaseUrl
-        : stored;
-  }
-
-  Future<void> setCrmBaseUrl(String value) async {
-    final trimmed = value.trim().replaceAll(RegExp(r'/+$'), '');
-    await _prefs.setString(_crmKey, trimmed);
-  }
+  /// Адрес CRM захардкожен — читаем константу, сохранённый URL игнорируем.
+  String get crmBaseUrl => AppConfig.defaultCrmBaseUrl;
 
   // ---------- Авторизация ----------
 
