@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:vinyl_client/features/collection/ui/collection_screen.dart';
-
 import '../../../core/config.dart';
 import '../../../core/theme.dart';
 import '../../auth/data/auth_repository.dart';
@@ -26,10 +24,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
     Navigator.of(context).pushReplacement(MaterialPageRoute(
+      // onLoggedIn не передаём: LoginScreen сам откроет коллекцию
+      // контекстом, живущим внутри Navigator.
       builder: (_) => LoginScreen(
-        onLoggedIn: () => Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const CollectionScreen()),
-        ),
         username: context.read<AuthRepository>().username,
       ),
     ));

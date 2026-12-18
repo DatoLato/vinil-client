@@ -45,15 +45,12 @@ class VinylApp extends StatelessWidget {
         routes: {
           '/settings': (_) => SettingsScreen(settings: settings),
         },
-        // Нет токена — сначала вход/регистрация.
+        // Нет токена — сначала вход/регистрация. Навигацию после логина
+        // LoginScreen делает сам: context здесь стоит выше Navigator,
+        // Navigator.of(context) отсюда не работает.
         home: authRepository.isLoggedIn
             ? CollectionScreen()
-            : LoginScreen(
-                onLoggedIn: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => CollectionScreen()),
-                ),
-                username: authRepository.username,
-              ),
+            : LoginScreen(username: authRepository.username),
       ),
     );
   }

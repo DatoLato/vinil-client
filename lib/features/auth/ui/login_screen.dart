@@ -3,15 +3,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/theme.dart';
+import '../../collection/ui/collection_screen.dart';
 import '../data/auth_repository.dart';
 
 /// Вход и регистрация в одном экране: переключатель режимов сверху.
 /// После успеха вызывающая сторона строит основной экран.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen(
-      {super.key, required this.onLoggedIn, required this.username});
+  /// Если onLoggedIn не передан, экран сам открывает CollectionScreen:
+  /// контекст вызывающей стороны может оказаться выше Navigator
+  /// (как в main.dart), и переход оттуда не сработает.
+  const LoginScreen({super.key, this.onLoggedIn, required this.username});
 
-  final VoidCallback onLoggedIn;
+  final VoidCallback? onLoggedIn;
   final String username;
 
   @override
@@ -42,7 +45,13 @@ class _LoginScreenState extends State<LoginScreen> {
         await auth.login(_username.text, _password.text);
       }
       if (!mounted) return;
-      widget.onLoggedIn();
+      if (widget.onLoggedIn != null) {
+        widget.onLoggedIn!();
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const CollectionScreen()),
+        );
+      }
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
