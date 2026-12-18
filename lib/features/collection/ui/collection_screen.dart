@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vinyl_client/features/collection/data/copies_repository.dart';
 
+import '../../../core/theme.dart';
+import '../../../core/ui/states.dart';
 import '../../export/bloc/export_bloc.dart';
 import '../../scan/ui/scan_screen.dart';
 import '../bloc/collection_bloc.dart';
@@ -86,7 +88,13 @@ class _CollectionViewState extends State<_CollectionView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Моя коллекция винилла'),
+        title: BlocBuilder<CollectionBloc, CollectionState>(
+          builder: (context, state) => Text(
+            state.copies.isEmpty
+                ? 'Моя коллекция винила'
+                : 'Моя коллекция винила · ${state.copies.length}',
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -119,15 +127,13 @@ class _CollectionViewState extends State<_CollectionView> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
               controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Поиск по артисту',
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                border: const OutlineInputBorder(),
-                suffixIcon: _searchController.text.isEmpty
+              decoration: vinylField(
+                'Поиск по артисту',
+                icon: Icons.search,
+                suffix: _searchController.text.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.clear),
+                        icon: const Icon(Icons.clear, size: 20),
                         onPressed: () {
                           _searchController.clear();
                           context
@@ -139,7 +145,19 @@ class _CollectionViewState extends State<_CollectionView> {
               onChanged: _onArtistChanged,
             ),
           ),
-          const _FilterBar(),
+          BlocBuilder<CollectionBloc, CollectionState>(
+            builder: (context, state) {
+              // Тонкий индикатор при обновлении поверх видимого списка —
+              // список не мигает и не подменяется крутилкой.
+              if (state.isLoading && state.copies.isNotEmpty) {
+                return const LinearProgressIndicator(minHeight: 2);
+              }
+              return const SizedBox.shrink();
+            },
+          ),
+          _ToolbarRow(
+            onOpenFilters: () => _openFilterSheet(context),
+          ),
           Expanded(
             child: BlocConsumer<CollectionBloc, CollectionState>(
               listener: (context, state) {
@@ -151,8 +169,43 @@ class _CollectionViewState extends State<_CollectionView> {
                 }
               },
               builder: (context, state) {
-                if (state.copies.isEmpty && state.isLoading) {
-                  return const Center(child: CircularProgressIndicator());
+                // Ошибка первой загрузки — заглушка вместо пустого экрана.
+                if (state.phase == 'failure' && state.copies.isEmpty) {
+                  return VinylErrorState(
+                    message: state.failure ?? 'Неизвестная ошибка',
+                    onRetry: () => context
+                        .read<CollectionBloc>()
+                        .add(const CollectionRefreshed()),
+                    // Нет HTTP-кода — не удалось подключиться к CRM.
+                    onOpenSettings: state.failureCode == null
+                        ? () => Navigator.of(context).pushNamed('/settings')
+                        : null,
+                  );
+                }
+                if (state.copies.isEmpty) {
+                  if (state.isLoading) return const VinylSkeletonList();
+                  if (state.hasActiveFilters) {
+                    return VinylEmptyState(
+                      icon: Icons.search_off,
+                      title: 'Ничего не найдено',
+                      message: 'Попробуй изменить поиск или фильтры',
+                      primaryLabel: 'Сбросить фильтры',
+                      primaryIcon: Icons.filter_alt_off,
+                      onPrimary: () => context.read<CollectionBloc>()
+                        ..add(const CollectionArtistChanged(''))
+                        ..add(const CollectionStatusChanged(null))
+                        ..add(const CollectionDigitizedChanged(null))
+                        ..add(const CollectionShelfChanged(null)),
+                    );
+                  }
+                  return VinylEmptyState(
+                    icon: Icons.album,
+                    title: 'Коллекция пуста',
+                    message: 'Наведи камеру на штрих-код на наклейке пластинки',
+                    primaryLabel: 'Сканировать пластинку',
+                    primaryIcon: Icons.qr_code_scanner,
+                    onPrimary: _openScan,
+                  );
                 }
                 return RefreshIndicator(
                   onRefresh: () async {
@@ -160,18 +213,16 @@ class _CollectionViewState extends State<_CollectionView> {
                         .read<CollectionBloc>()
                         .add(const CollectionRefreshed());
                   },
-                  child: state.copies.isEmpty
-                      ? _EmptyView(state: state)
-                      : ListView.builder(
-                          itemCount: state.copies.length,
-                          itemBuilder: (context, index) {
-                            final copy = state.copies[index];
-                            return _CopyTile(
-                              copy: copy,
-                              onTap: () => _openDetail(copy),
-                            );
-                          },
-                        ),
+                  child: ListView.builder(
+                    itemCount: state.copies.length,
+                    itemBuilder: (context, index) {
+                      final copy = state.copies[index];
+                      return _CopyTile(
+                        copy: copy,
+                        onTap: () => _openDetail(copy),
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -187,67 +238,70 @@ class _CollectionViewState extends State<_CollectionView> {
   }
 }
 
-class _EmptyView extends StatelessWidget {
-  const _EmptyView({required this.state});
+/// Полоса чипов полок + кнопка фильтров. Полки и счётчики считаются
+/// client-side из загруженного списка — без отдельных запросов.
+class _ToolbarRow extends StatelessWidget {
+  const _ToolbarRow({required this.onOpenFilters});
 
-  final CollectionState state;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      children: [
-        const SizedBox(height: 64),
-        Icon(
-          Icons.album,
-          size: 64,
-          color: Theme.of(context).colorScheme.outline,
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: Text(
-            state.phase == 'failure'
-                ? 'Не удалось загрузить коллекцию'
-                : 'Пусто. Отсканируй первую пластинку',
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FilterBar extends StatelessWidget {
-  const _FilterBar();
+  final VoidCallback onOpenFilters;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<CollectionBloc, CollectionState>(
       builder: (context, state) {
+        final shelves = <String>{
+          for (final c in state.copies)
+            if ((c.shelf ?? '').isNotEmpty) c.shelf!,
+        }.toList()
+          ..sort();
+
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Row(
             children: [
-              const Icon(Icons.tune, size: 20),
-              const SizedBox(width: 8),
               Expanded(
-                child: GestureDetector(
-                  onTap: () => _openFilterSheet(context),
-                  child: Text(
-                    _filtersLabel(state),
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
+                child: shelves.isEmpty
+                    ? const SizedBox.shrink()
+                    : SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            _shelfChip(
+                              context,
+                              label: state.hasActiveFilters
+                                  ? 'Все'
+                                  : 'Все · ${state.copies.length}',
+                              selected: state.filters.shelf == null,
+                              onTap: () => context
+                                  .read<CollectionBloc>()
+                                  .add(const CollectionShelfChanged(null)),
+                            ),
+                            for (final shelf in shelves)
+                              _shelfChip(
+                                context,
+                                label: '$shelf · '
+                                    '${state.copies.where((c) => c.shelf == shelf).length}',
+                                selected: state.filters.shelf == shelf,
+                                onTap: () => context
+                                    .read<CollectionBloc>()
+                                    .add(CollectionShelfChanged(shelf)),
+                              ),
+                          ],
+                        ),
+                      ),
               ),
-              if (state.hasActiveFilters)
-                IconButton(
-                  icon: const Icon(Icons.filter_alt_off, size: 20),
-                  tooltip: 'Сбросить фильтры',
-                  onPressed: () => context.read<CollectionBloc>()
-                    ..add(const CollectionStatusChanged(null))
-                    ..add(const CollectionDigitizedChanged(null))
-                    ..add(const CollectionShelfChanged(null)),
+              IconButton(
+                icon: Icon(
+                  Icons.tune,
+                  size: 22,
+                  color: state.hasActiveFilters
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
                 ),
+                tooltip: 'Фильтры',
+                onPressed: onOpenFilters,
+              ),
             ],
           ),
         );
@@ -255,119 +309,20 @@ class _FilterBar extends StatelessWidget {
     );
   }
 
-  String _filtersLabel(CollectionState state) {
-    final parts = <String>[];
-    if (state.filters.status?.isNotEmpty ?? false)
-      parts.add(state.filters.status!);
-    if (state.filters.digitized != null) {
-      parts.add(state.filters.digitized! ? 'оцифровано' : 'не оцифровано');
-    }
-    if (state.filters.shelf?.isNotEmpty ?? false) {
-      parts.add('полка ${state.filters.shelf}');
-    }
-    return parts.isEmpty
-        ? 'Фильтры: статус, оцифровка, полка'
-        : parts.join(' · ');
-  }
-
-  void _openFilterSheet(BuildContext context) {
-    final bloc = context.read<CollectionBloc>();
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: BlocProvider.value(
-            value: bloc,
-            child: BlocBuilder<CollectionBloc, CollectionState>(
-              builder: (context, state) {
-                return ListView(
-                  shrinkWrap: true,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Фильтры'),
-                    ),
-                    RadioGroupTile<String>(
-                      groupValue: state.filters.status,
-                      value: "",
-                      title: const Text('Статус: любой'),
-                      onSelected: (v) => bloc.add(CollectionStatusChanged(v)),
-                    ),
-                    ...VinylCopy.statuses.map(
-                      (s) => RadioGroupTile<String>(
-                        groupValue: state.filters.status,
-                        value: s,
-                        title: Text('Статус: $s'),
-                        onSelected: (v) => bloc.add(CollectionStatusChanged(v)),
-                      ),
-                    ),
-                    const Divider(),
-                    RadioGroupTile<bool>(
-                      groupValue: state.filters.digitized,
-                      value: false,
-                      title: const Text('Оцифровка: любая'),
-                      onSelected: (v) =>
-                          bloc.add(CollectionDigitizedChanged(v)),
-                    ),
-                    RadioGroupTile<bool>(
-                      groupValue: state.filters.digitized,
-                      value: true,
-                      title: const Text('Оцифровано: да'),
-                      onSelected: (v) =>
-                          bloc.add(CollectionDigitizedChanged(v)),
-                    ),
-                    RadioGroupTile<bool>(
-                      groupValue: state.filters.digitized,
-                      value: false,
-                      title: const Text('Оцифровано: нет'),
-                      onSelected: (v) =>
-                          bloc.add(CollectionDigitizedChanged(v)),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      title: Text(state.filters.shelf?.isNotEmpty ?? false
-                          ? 'Полка: ${state.filters.shelf} (сменить)'
-                          : 'Полка: любая (указать)'),
-                      onTap: () async {
-                        final controller = TextEditingController(
-                            text: state.filters.shelf ?? '');
-                        final result = await showDialog<String>(
-                          context: sheetContext,
-                          builder: (dialogContext) => AlertDialog(
-                            title: const Text('Полка'),
-                            content: TextField(
-                              controller: controller,
-                              autofocus: true,
-                              decoration: const InputDecoration(
-                                  hintText: 'Например: A'),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.pop(dialogContext, ''),
-                                child: const Text('Сбросить'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(
-                                    dialogContext, controller.text),
-                                child: const Text('ОК'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (result != null && sheetContext.mounted) {
-                          Navigator.pop(sheetContext);
-                          bloc.add(CollectionShelfChanged(result));
-                        }
-                      },
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        );
-      },
+  Widget _shelfChip(
+    BuildContext context, {
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        visualDensity: VisualDensity.compact,
+        onSelected: (_) => onTap(),
+      ),
     );
   }
 }
@@ -410,41 +365,245 @@ class _CopyTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final thumb = copy.release?.coverThumbUrl;
-    return ListTile(
-      onTap: onTap,
-      leading: thumb == null
-          ? const Icon(Icons.album, size: 40)
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.network(
-                thumb,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.album, size: 40),
+    final release = copy.release;
+    final meta = [
+      release?.format,
+      release?.color,
+      if ((copy.shelf ?? '').isNotEmpty) 'полка ${copy.shelf}',
+    ]
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .join(' · ');
+
+    return Card(
+      color: VinylPalette.surface,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: VinylPalette.surfaceVariant,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: thumb == null
+                    ? const Icon(Icons.album,
+                        size: 28, color: VinylPalette.accentDim)
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          thumb,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                              Icons.album,
+                              size: 28,
+                              color: VinylPalette.accentDim),
+                        ),
+                      ),
               ),
-            ),
-      title: Text(
-        copy.title.isEmpty ? copy.barcode : copy.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        [copy.artist, copy.release?.format, copy.shelf]
-            .whereType<String>()
-            .where((s) => s.isNotEmpty)
-            .join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (copy.digitized)
-            const Icon(Icons.graphic_eq, size: 16, color: Colors.green),
-          Text(copy.status, style: Theme.of(context).textTheme.labelSmall),
-        ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      copy.title.isEmpty ? copy.barcode : copy.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      copy.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: VinylPalette.textSecondary),
+                    ),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: VinylPalette.accentDim),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _StatusChip(status: copy.status),
+                  if (copy.digitized) ...[
+                    const SizedBox(height: 4),
+                    const Icon(Icons.graphic_eq,
+                        size: 16, color: VinylPalette.success),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
+}
+
+/// Цветной бейдж статуса: owned — зелёный, for_sale — янтарный, wanted — голубой.
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+
+  final String status;
+
+  static const _labels = {
+    'owned': 'В коллекции',
+    'for_sale': 'На продажу',
+    'wanted': 'Хочу',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status) {
+      'owned' => const Color(0xFF7BC47F),
+      'for_sale' => const Color(0xFFF2A65A),
+      'wanted' => const Color(0xFF82B1FF),
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withOpacity(0.5)),
+      ),
+      child: Text(
+        _labels[status] ?? status,
+        style: Theme.of(context)
+            .textTheme
+            .labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+void _openFilterSheet(BuildContext context) {
+  final bloc = context.read<CollectionBloc>();
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (sheetContext) {
+      return SafeArea(
+        child: BlocProvider.value(
+          value: bloc,
+          child: BlocBuilder<CollectionBloc, CollectionState>(
+            builder: (context, state) {
+              return ListView(
+                shrinkWrap: true,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('Фильтры'),
+                  ),
+                  RadioGroupTile<String>(
+                    groupValue: state.filters.status,
+                    value: "",
+                    title: const Text('Статус: любой'),
+                    onSelected: (v) => bloc.add(CollectionStatusChanged(v)),
+                  ),
+                  ...VinylCopy.statuses.map(
+                    (s) => RadioGroupTile<String>(
+                      groupValue: state.filters.status,
+                      value: s,
+                      title: Text('Статус: $s'),
+                      onSelected: (v) => bloc.add(CollectionStatusChanged(v)),
+                    ),
+                  ),
+                  const Divider(),
+                  RadioGroupTile<bool>(
+                    groupValue: state.filters.digitized,
+                    value: false,
+                    title: const Text('Оцифровка: любая'),
+                    onSelected: (v) =>
+                        bloc.add(CollectionDigitizedChanged(v)),
+                  ),
+                  RadioGroupTile<bool>(
+                    groupValue: state.filters.digitized,
+                    value: true,
+                    title: const Text('Оцифровано: да'),
+                    onSelected: (v) =>
+                        bloc.add(CollectionDigitizedChanged(v)),
+                  ),
+                  RadioGroupTile<bool>(
+                    groupValue: state.filters.digitized,
+                    value: false,
+                    title: const Text('Оцифровано: нет'),
+                    onSelected: (v) =>
+                        bloc.add(CollectionDigitizedChanged(v)),
+                  ),
+                  const Divider(),
+                  ListTile(
+                    title: Text(state.filters.shelf?.isNotEmpty ?? false
+                        ? 'Полка: ${state.filters.shelf} (сменить)'
+                        : 'Полка: любая (указать)'),
+                    onTap: () async {
+                      final controller = TextEditingController(
+                          text: state.filters.shelf ?? '');
+                      final result = await showDialog<String>(
+                        context: sheetContext,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Полка'),
+                          content: TextField(
+                            controller: controller,
+                            autofocus: true,
+                            decoration: const InputDecoration(
+                                hintText: 'Например: A'),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, ''),
+                              child: const Text('Сбросить'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(
+                                  dialogContext, controller.text),
+                              child: const Text('ОК'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (result != null && sheetContext.mounted) {
+                        Navigator.pop(sheetContext);
+                        bloc.add(CollectionShelfChanged(result));
+                      }
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
 }

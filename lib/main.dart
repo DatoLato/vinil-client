@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/api_client.dart';
+import 'core/theme.dart';
 import 'features/collection/data/copies_repository.dart';
 import 'features/collection/ui/collection_screen.dart';
 import 'features/settings/data/settings_repository.dart';
@@ -31,10 +32,7 @@ class VinylApp extends StatelessWidget {
       // home, /settings и любых Navigator.push, включая ScanScreen.
       child: MaterialApp(
         title: 'Vinyl Catalog',
-        theme: ThemeData(
-          colorSchemeSeed: Colors.deepPurple,
-          useMaterial3: true,
-        ),
+        theme: buildVinylTheme(),
         routes: {
           '/settings': (_) => SettingsScreen(settings: settings),
         },

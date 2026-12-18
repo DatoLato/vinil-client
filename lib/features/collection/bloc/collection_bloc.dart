@@ -63,6 +63,7 @@ class CollectionState extends Equatable {
     this.filters = const CopyFilters(),
     this.isLoading = false,
     this.failure,
+    this.failureCode,
   });
 
   /// Основной статус: initial | success | failure
@@ -72,6 +73,10 @@ class CollectionState extends Equatable {
   final bool isLoading;
   final String? failure;
 
+  /// HTTP-статус последней ошибки. null — не удалось подключиться к CRM
+  /// вообще (сеть выключена / сервер не запущен / неверный адрес).
+  final int? failureCode;
+
   bool get hasActiveFilters => !filters.isEmpty;
 
   CollectionState copyWith({
@@ -80,6 +85,7 @@ class CollectionState extends Equatable {
     CopyFilters? filters,
     bool? isLoading,
     String? failure,
+    int? failureCode,
     bool clearFailure = false,
   }) =>
       CollectionState(
@@ -88,10 +94,12 @@ class CollectionState extends Equatable {
         filters: filters ?? this.filters,
         isLoading: isLoading ?? this.isLoading,
         failure: clearFailure ? null : (failure ?? this.failure),
+        failureCode: clearFailure ? null : (failureCode ?? this.failureCode),
       );
 
   @override
-  List<Object?> get props => [phase, copies, filters, isLoading, failure];
+  List<Object?> get props =>
+      [phase, copies, filters, isLoading, failure, failureCode];
 }
 
 class CollectionBloc extends Bloc<CollectionEvent, CollectionState> {
@@ -163,6 +171,7 @@ class CollectionBloc extends Bloc<CollectionEvent, CollectionState> {
         phase: 'failure',
         isLoading: false,
         failure: e.friendly,
+        failureCode: e.statusCode,
       ));
     } catch (e) {
       emit(state.copyWith(

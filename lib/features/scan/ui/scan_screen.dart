@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../core/theme.dart';
 import 'package:vinyl_client/features/collection/data/copies_repository.dart';
 
 import '../../collection/bloc/copy_detail_bloc.dart';
@@ -70,6 +73,11 @@ class _ScanViewState extends State<_ScanView> {
       appBar: AppBar(title: const Text('Сканирование')),
       body: BlocConsumer<ScanBloc, ScanState>(
         listener: (context, state) {
+          // Физический отклик: попадание по штрих-коду должно ощущаться
+          // руками, пока камера ещё открыта.
+          if (state.phase == ScanPhase.success) {
+            HapticFeedback.mediumImpact();
+          }
           final failure = state.failure;
           if (failure != null) {
             ScaffoldMessenger.of(context)
@@ -238,12 +246,21 @@ class _ScanViewState extends State<_ScanView> {
                         );
                       },
                     ),
+                    // Рамка-прицел: видно, куда наводить штрих-код.
+                    const _ScanFrame(),
                     if (state.phase == ScanPhase.submitting)
                       const Center(
                         child: Card(
                           child: Padding(
                             padding: EdgeInsets.all(16),
-                            child: CircularProgressIndicator(),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(),
+                                SizedBox(height: 12),
+                                Text('Добавляю пластинку…'),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -289,6 +306,48 @@ class _ScanViewState extends State<_ScanView> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Углы-скобки поверх камеры: показывают область распознавания.
+class _ScanFrame extends StatelessWidget {
+  const _ScanFrame();
+
+  @override
+  Widget build(BuildContext context) {
+    const corner = BorderSide(color: VinylPalette.accent, width: 3);
+    Widget cornerBox({required bool top, required bool left}) => Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            border: Border(
+              top: top ? corner : BorderSide.none,
+              bottom: !top ? corner : BorderSide.none,
+              left: left ? corner : BorderSide.none,
+              right: !left ? corner : BorderSide.none,
+            ),
+          ),
+        );
+
+    return Center(
+      child: SizedBox(
+        width: 260,
+        height: 200,
+        child: Stack(
+          children: [
+            Positioned(top: 0, left: 0, child: cornerBox(top: true, left: true)),
+            Positioned(
+                top: 0, right: 0, child: cornerBox(top: true, left: false)),
+            Positioned(
+                bottom: 0, left: 0, child: cornerBox(top: false, left: true)),
+            Positioned(
+                bottom: 0,
+                right: 0,
+                child: cornerBox(top: false, left: false)),
+          ],
+        ),
       ),
     );
   }
