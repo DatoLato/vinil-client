@@ -139,45 +139,46 @@ class VinylCopy {
 /// Фильтры списка /api/v1/copies. digitized = null — без фильтра.
 class CopyFilters {
   const CopyFilters({
-    this.artist,
+    this.query,
     this.status,
     this.digitized,
     this.shelf,
   });
 
-  final String? artist;
+  /// Единый поиск q: CRM ищет и по артисту, и по названию релиза.
+  final String? query;
   final String? status;
   final bool? digitized;
   final String? shelf;
 
   CopyFilters copyWith({
-    String? artist,
+    String? query,
     String? status,
     bool? digitized,
     String? shelf,
-    bool resetArtist = false,
+    bool resetQuery = false,
     bool resetStatus = false,
     bool resetDigitized = false,
     bool resetShelf = false,
   }) =>
       CopyFilters(
-        artist: resetArtist ? null : (artist ?? this.artist),
+        query: resetQuery ? null : (query ?? this.query),
         status: resetStatus ? null : (status ?? this.status),
         digitized: resetDigitized ? null : (digitized ?? this.digitized),
         shelf: resetShelf ? null : (shelf ?? this.shelf),
       );
 
   Map<String, String> toQuery() {
-    final query = <String, String>{};
-    if (artist != null && artist!.isNotEmpty) query['artist'] = artist!;
-    if (status != null && status!.isNotEmpty) query['status'] = status!;
-    if (digitized != null) query['digitized'] = digitized! ? 'true' : 'false';
-    if (shelf != null && shelf!.isNotEmpty) query['shelf'] = shelf!;
-    return query;
+    final params = <String, String>{};
+    if (query != null && query!.isNotEmpty) params['q'] = query!;
+    if (status != null && status!.isNotEmpty) params['status'] = status!;
+    if (digitized != null) params['digitized'] = digitized! ? 'true' : 'false';
+    if (shelf != null && shelf!.isNotEmpty) params['shelf'] = shelf!;
+    return params;
   }
 
   bool get isEmpty =>
-      (artist?.isEmpty ?? true) &&
+      (query?.isEmpty ?? true) &&
       (status?.isEmpty ?? true) &&
       digitized == null &&
       (shelf?.isEmpty ?? true);

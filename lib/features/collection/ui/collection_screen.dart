@@ -54,11 +54,11 @@ class _CollectionViewState extends State<_CollectionView> {
     super.dispose();
   }
 
-  void _onArtistChanged(String value) {
+  void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (!mounted) return;
-      context.read<CollectionBloc>().add(CollectionArtistChanged(value));
+      context.read<CollectionBloc>().add(CollectionSearchChanged(value));
     });
   }
 
@@ -144,7 +144,7 @@ class _CollectionViewState extends State<_CollectionView> {
             child: TextField(
               controller: _searchController,
               decoration: vinylField(
-                'Поиск по артисту',
+                'Поиск: артист или название',
                 icon: Icons.search,
                 suffix: _searchController.text.isEmpty
                     ? null
@@ -154,11 +154,11 @@ class _CollectionViewState extends State<_CollectionView> {
                           _searchController.clear();
                           context
                               .read<CollectionBloc>()
-                              .add(const CollectionArtistChanged(''));
+                              .add(const CollectionSearchChanged(''));
                         },
                       ),
               ),
-              onChanged: _onArtistChanged,
+              onChanged: _onSearchChanged,
             ),
           ),
           BlocBuilder<CollectionBloc, CollectionState>(
@@ -237,7 +237,7 @@ class _CollectionViewState extends State<_CollectionView> {
                       primaryLabel: 'Сбросить фильтры',
                       primaryIcon: Icons.filter_alt_off,
                       onPrimary: () => context.read<CollectionBloc>()
-                        ..add(const CollectionArtistChanged(''))
+                        ..add(const CollectionSearchChanged(''))
                         ..add(const CollectionStatusChanged(null))
                         ..add(const CollectionDigitizedChanged(null))
                         ..add(const CollectionShelfChanged(null)),

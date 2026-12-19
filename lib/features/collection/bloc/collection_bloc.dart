@@ -20,13 +20,13 @@ class CollectionRefreshed extends CollectionEvent {
   const CollectionRefreshed();
 }
 
-class CollectionArtistChanged extends CollectionEvent {
-  const CollectionArtistChanged(this.artist);
+class CollectionSearchChanged extends CollectionEvent {
+  const CollectionSearchChanged(this.search);
 
-  final String artist;
+  final String search;
 
   @override
-  List<Object?> get props => [artist];
+  List<Object?> get props => [search];
 }
 
 class CollectionStatusChanged extends CollectionEvent {
@@ -108,12 +108,12 @@ class CollectionBloc extends Bloc<CollectionEvent, CollectionState> {
         super(const CollectionState()) {
     on<CollectionRequested>((event, emit) => _load(emit, showSpinner: true));
     on<CollectionRefreshed>((event, emit) => _load(emit, showSpinner: false));
-    on<CollectionArtistChanged>((event, emit) async {
-      final empty = event.artist.isEmpty;
+    on<CollectionSearchChanged>((event, emit) async {
+      final empty = event.search.isEmpty;
       emit(state.copyWith(
         filters: state.filters.copyWith(
-          artist: empty ? null : event.artist,
-          resetArtist: empty,
+          query: empty ? null : event.search,
+          resetQuery: empty,
         ),
       ));
       await _load(emit, showSpinner: false);
