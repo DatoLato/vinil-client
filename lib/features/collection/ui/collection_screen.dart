@@ -15,6 +15,7 @@ import '../bloc/collection_bloc.dart';
 import '../bloc/copy_detail_bloc.dart';
 import '../models/copy.dart';
 import 'copy_detail_screen.dart';
+import 'stats_panel.dart';
 
 class CollectionScreen extends StatelessWidget {
   const CollectionScreen({super.key});
@@ -246,9 +247,13 @@ class _CollectionViewState extends State<_CollectionView> {
                         .add(const CollectionRefreshed());
                   },
                   child: ListView.builder(
-                    itemCount: state.copies.length,
+                    // Первая строка — панель статистики по текущему фильтру.
+                    itemCount: state.copies.length + 1,
                     itemBuilder: (context, index) {
-                      final copy = state.copies[index];
+                      if (index == 0) {
+                        return StatsPanel(copies: state.copies);
+                      }
+                      final copy = state.copies[index - 1];
                       return _CopyTile(
                         copy: copy,
                         onTap: () => _openDetail(copy),

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../collection/models/copy.dart';
+import '../../collection/stats/collection_stats.dart';
 
 /// Генерирует XLSX из списка копий. Колонки повторяют данные CRM +
 /// кэшированный релиз. Возвращает готовый файл во временном каталоге.
@@ -40,6 +41,9 @@ class CollectionExporter {
       ]);
     }
 
+    // Сводка отдельным листом: итоги по коллекции целиком, а не по фильтру.
+    _appendSummarySheet(excel, copies);
+
     final bytes = await excel.save();
     if (bytes == null) {
       throw Exception('Не удалось сформировать XLSX');
@@ -51,6 +55,43 @@ class CollectionExporter {
     await file.writeAsBytes(bytes);
     return file;
   }
+
+  void _appendSummarySheet(Excel excel, List<VinylCopy> copies) {
+    final summary = excel['Сводка'];
+    final stats = CollectionStats.compute(copies);
+    final rub = stats.totalPurchasePrice
+            .toStringAsFixed(2)
+            .replaceAll('.', ',') +
+        ' ₽';
+
+    void row(String label, String value) =>
+        summary.appendRow([TextCellValue(label), TextCellValue(value)]);
+
+    row('Экземпляров', '${stats.copiesCount}');
+    row('Уникальных релизов', '${stats.uniqueReleases}');
+    row('Дубликатов (лишних экземпляров)', '${stats.duplicates}');
+    row('Оцифровано',
+        '${stats.digitizedCount} из ${stats.copiesCount}');
+    if (stats.totalPurchasePrice > 0) row('Сумма покупок', rub);
+    summary.appendRow([TextCellValue('')]);
+
+    row('Статусы', _counts(stats.byStatus));
+    row('Полки', _counts(stats.byShelf));
+    row('Форматы', _counts(stats.byFormat));
+    row('Страны', _counts(stats.byCountry));
+    row('Цвета', _counts(stats.byColor));
+    summary.appendRow([TextCellValue('')]);
+    row(
+      'Топ артистов',
+      stats.topArtists
+          .take(5)
+          .map((e) => '${e.key} — ${e.value}')
+          .join(', '),
+    );
+  }
+
+  String _counts(Map<String, int> data) =>
+      data.entries.map((e) => '${e.key}: ${e.value}').join(', ');
 
   static const List<String> _header = [
     'Barcode',
