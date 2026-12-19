@@ -9,6 +9,7 @@ import 'features/collection/data/copies_repository.dart';
 import 'features/collection/ui/collection_screen.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/ui/settings_screen.dart';
+import 'features/shelf/data/shelf_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,11 +32,13 @@ class VinylApp extends StatelessWidget {
     );
     final copiesRepository = CopiesRepository(api);
     final authRepository = AuthRepository(api, settings);
+    final shelfRepository = ShelfRepository(api);
 
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: copiesRepository),
         RepositoryProvider.value(value: authRepository),
+        RepositoryProvider.value(value: shelfRepository),
       ],
       // Провайдеры стоят ВЫШЕ MaterialApp — значит, видны во всех маршрутах:
       // home, /settings и любых Navigator.push, включая ScanScreen.

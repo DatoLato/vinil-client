@@ -38,4 +38,34 @@ class AuthRepository {
   }
 
   Future<void> logout() => _settings.clearAuth();
+
+  /// Профиль с сервера: имя и публичность полки (истина — сервер).
+  Future<MeProfile> getMe() async {
+    final data = await _api.get('/api/v1/auth/me');
+    return MeProfile.fromJson(_asMap(data));
+  }
+
+  /// PATCH /me — переключить публичность своей полки.
+  Future<MeProfile> setPublic(bool isPublic) async {
+    final data = await _api.patch('/api/v1/auth/me', {'is_public': isPublic});
+    return MeProfile.fromJson(_asMap(data));
+  }
+
+  Map<String, dynamic> _asMap(Object? data) {
+    if (data is Map) return data.cast<String, dynamic>();
+    throw ApiException(message: 'неожиданный ответ сервера');
+  }
+}
+
+class MeProfile {
+  MeProfile({required this.username, required this.isPublic});
+
+  final String username;
+  final bool isPublic;
+
+  factory MeProfile.fromJson(Map<String, dynamic> json) => MeProfile(
+        username: (json['username'] ?? '').toString(),
+        // Серверы разных версий отдают is_public или isPublic — читаем оба.
+        isPublic: json['is_public'] == true || json['isPublic'] == true,
+      );
 }

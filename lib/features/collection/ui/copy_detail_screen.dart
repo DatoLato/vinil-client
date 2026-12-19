@@ -18,6 +18,7 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
   late final TextEditingController _shelf;
   late final TextEditingController _purchasePrice;
   late final TextEditingController _purchaseDate;
+  late final TextEditingController _barcode;
   String? _status;
   String? _conditionMedia;
   String? _conditionSleeve;
@@ -31,6 +32,7 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
     _shelf = TextEditingController(text: copy.shelf ?? '');
     _purchasePrice = TextEditingController(text: copy.purchasePrice ?? '');
     _purchaseDate = TextEditingController(text: copy.purchaseDate ?? '');
+    _barcode = TextEditingController(text: copy.barcode ?? '');
     _status = copy.status;
     _conditionMedia = copy.conditionMedia;
     _conditionSleeve = copy.conditionSleeve;
@@ -46,10 +48,12 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
       'digitized': _digitized,
       'shelf': _shelf.text.trim().isEmpty ? null : _shelf.text.trim(),
       'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-      'purchase_price':
-          _purchasePrice.text.trim().isEmpty ? null : _purchasePrice.text.trim(),
+      'purchase_price': _purchasePrice.text.trim().isEmpty
+          ? null
+          : _purchasePrice.text.trim(),
       'purchase_date':
           _purchaseDate.text.trim().isEmpty ? null : _purchaseDate.text.trim(),
+      'barcode': _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
     }..removeWhere((_, value) => value == null);
 
     bloc.add(CopyDetailUpdated(fields));
@@ -60,7 +64,8 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Удалить копию?'),
-        content: const Text('Экземпляр будет удалён из коллекции безвозвратно.'),
+        content:
+            const Text('Экземпляр будет удалён из коллекции безвозвратно.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -74,9 +79,8 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
       ),
     );
     if (confirmed == true && context.mounted) {
-      context
-          .read<CopyDetailBloc>()
-          .add(CopyDetailDeleted(context.read<CopyDetailBloc>().state.copy!.id));
+      context.read<CopyDetailBloc>().add(
+          CopyDetailDeleted(context.read<CopyDetailBloc>().state.copy!.id));
     }
   }
 
@@ -167,7 +171,8 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
                         border: OutlineInputBorder(),
                       ),
                       items: VinylCopy.gradings
-                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                          .map(
+                              (g) => DropdownMenuItem(value: g, child: Text(g)))
                           .toList(),
                       onChanged: (v) => setState(() => _conditionMedia = v),
                     ),
@@ -181,7 +186,8 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
                         border: OutlineInputBorder(),
                       ),
                       items: VinylCopy.gradings
-                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                          .map(
+                              (g) => DropdownMenuItem(value: g, child: Text(g)))
                           .toList(),
                       onChanged: (v) => setState(() => _conditionSleeve = v),
                     ),
@@ -239,6 +245,15 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _barcode,
+                decoration: const InputDecoration(
+                  labelText: 'Баркод',
+                  hintText: '19075801121',
+                  border: OutlineInputBorder(),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -382,7 +397,8 @@ void _openFullCover(BuildContext context, String url, int copyId) {
       opaque: false,
       barrierColor: Colors.black87,
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, __, ___) => _CoverPage(url: url, tag: 'vinyl-cover-$copyId'),
+      pageBuilder: (_, __, ___) =>
+          _CoverPage(url: url, tag: 'vinyl-cover-$copyId'),
       transitionsBuilder: (_, animation, __, child) =>
           FadeTransition(opacity: animation, child: child),
     ),

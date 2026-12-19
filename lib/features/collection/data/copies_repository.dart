@@ -9,12 +9,18 @@ class CopiesRepository {
 
   static const _path = '/api/v1/copies';
 
-  Future<List<VinylCopy>> list({CopyFilters filters = const CopyFilters()}) async {
+  Future<List<VinylCopy>> list(
+      {CopyFilters filters = const CopyFilters()}) async {
     final data = await _api.get(_path, filters.toQuery());
     final List raw = data is List
         ? data
-        : (data is Map && data['items'] is List ? data['items'] as List : const []);
-    return raw.whereType<Map<String, dynamic>>().map(VinylCopy.fromJson).toList();
+        : (data is Map && data['items'] is List
+            ? data['items'] as List
+            : const []);
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(VinylCopy.fromJson)
+        .toList();
   }
 
   Future<VinylCopy> get(int id) async {
@@ -35,4 +41,9 @@ class CopiesRepository {
   }
 
   Future<void> delete(int id) => _api.delete('$_path/$id');
+
+  Future<VinylCopy> addWanted(int discogsId) async {
+    final data = await _api.post('$_path/wanted', {'discogs_id': discogsId});
+    return VinylCopy.fromJson(data as Map<String, dynamic>);
+  }
 }
