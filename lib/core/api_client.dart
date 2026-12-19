@@ -95,7 +95,7 @@ class ApiClient {
   }
 
   Future<dynamic> get(String path, [Map<String, String>? query]) =>
-      _send(() => _client.get(_uri(path), headers: _authHeaders()));
+      _send(() => _client.get(_uri(path, query), headers: _authHeaders()));
 
   Future<dynamic> post(String path, Object? body) => _send(
         () => _client.post(
