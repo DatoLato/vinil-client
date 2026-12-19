@@ -14,6 +14,7 @@ import '../../scan/ui/scan_screen.dart';
 import '../bloc/collection_bloc.dart';
 import '../bloc/copy_detail_bloc.dart';
 import '../models/copy.dart';
+import '../models/release_group.dart';
 import 'copy_detail_screen.dart';
 import 'stats_screen.dart';
 
@@ -258,16 +259,28 @@ class _CollectionViewState extends State<_CollectionView> {
                         .read<CollectionBloc>()
                         .add(const CollectionRefreshed());
                   },
-                  child: ListView.builder(
-                    itemCount: state.copies.length,
-                    itemBuilder: (context, index) {
-                      final copy = state.copies[index];
-                      return _CopyTile(
-                        copy: copy,
-                        onTap: () => _openDetail(copy),
-                      );
-                    },
-                  ),
+                  child: Builder(builder: (context) {
+                    // Группировка по релизу: дубликаты складываются в одну
+                    // секцию с бейджем ×N, одиночки выглядят как раньше.
+                    final groups = groupCopies(state.copies);
+                    return ListView.builder(
+                      itemCount: groups.length,
+                      itemBuilder: (context, index) {
+                        final group = groups[index];
+                        if (group.copies.length == 1) {
+                          final copy = group.copies.first;
+                          return _CopyTile(
+                            copy: copy,
+                            onTap: () => _openDetail(copy),
+                          );
+                        }
+                        return _ReleaseGroupTile(
+                          group: group,
+                          onTapCopy: _openDetail,
+                        );
+                      },
+                    );
+                  }),
                 );
               },
             ),
@@ -397,6 +410,234 @@ class RadioGroupTile<T> extends StatelessWidget {
           ? const Icon(Icons.radio_button_checked)
           : const Icon(Icons.radio_button_off),
       onTap: () => onSelected(value),
+    );
+  }
+}
+
+class _ReleaseGroupTile extends StatefulWidget {
+  const _ReleaseGroupTile({required this.group, required this.onTapCopy});
+
+  final ReleaseGroup group;
+  final void Function(VinylCopy) onTapCopy;
+
+  @override
+  State<_ReleaseGroupTile> createState() => _ReleaseGroupTileState();
+}
+
+class _ReleaseGroupTileState extends State<_ReleaseGroupTile> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final group = widget.group;
+    final release = group.primary.release;
+    final thumb = release?.coverThumbUrl;
+    final meta = [
+      release?.format,
+      release?.color,
+      if ((release?.year ?? '').isNotEmpty) release!.year!,
+    ]
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .join(' · ');
+
+    return Card(
+      color: VinylPalette.surface,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  Hero(
+                    tag: 'vinyl-cover-${group.primary.id}',
+                    child: thumb == null
+                        ? Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: VinylPalette.surfaceVariant,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.album,
+                                size: 28, color: VinylPalette.accentDim),
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: CachedNetworkImage(
+                              imageUrl: thumb,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              fadeInDuration:
+                                  const Duration(milliseconds: 150),
+                              placeholder: (_, __) => const ColoredBox(
+                                  color: VinylPalette.surfaceVariant),
+                              errorWidget: (_, __, ___) => const ColoredBox(
+                                color: VinylPalette.surfaceVariant,
+                                child: Icon(Icons.album,
+                                    size: 28, color: VinylPalette.accentDim),
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          release?.title ?? group.primary.barcode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          release?.artist ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                  color: VinylPalette.textSecondary),
+                        ),
+                        if (meta.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: VinylPalette.accentDim),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: VinylPalette.accentDim,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '×${group.copies.length}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(
+                              color: VinylPalette.textPrimary,
+                              fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: const Icon(Icons.expand_more,
+                        size: 20, color: VinylPalette.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 180),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Column(
+              children: [
+                for (final (index, copy) in group.copies.indexed)
+                  _InstanceRow(
+                    copy: copy,
+                    index: index,
+                    onTap: () => widget.onTapCopy(copy),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InstanceRow extends StatelessWidget {
+  const _InstanceRow({
+    required this.copy,
+    required this.index,
+    required this.onTap,
+  });
+
+  final VinylCopy copy;
+  final int index;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      if ((copy.shelf ?? '').isNotEmpty) 'полка ${copy.shelf}',
+      if (copy.conditionMedia != null || copy.conditionSleeve != null)
+        '${copy.conditionMedia ?? '—'}/${copy.conditionSleeve ?? '—'}',
+    ].join(' · ');
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        child: Row(
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: VinylPalette.surfaceVariant,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              alignment: Alignment.center,
+              child: Text('${index + 1}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: VinylPalette.accent,
+                      fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                details.isEmpty ? 'без полки' : details,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: VinylPalette.textPrimary),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _StatusChip(status: copy.status),
+            if (copy.digitized) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.graphic_eq,
+                  size: 16, color: VinylPalette.accent),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
