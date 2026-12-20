@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../collection/bloc/collection_bloc.dart';
+import '../../collection/ui/stats_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vinyl_client/core/api_client.dart';
@@ -161,6 +165,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: const Text('Открыть полку'),
               subtitle: const Text('Посмотреть коллекцию другого человека'),
               onTap: _openShelf,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading:
+                  const Icon(Icons.insights, color: VinylPalette.accentDim),
+              title: const Text('Статистика'),
+              subtitle: const Text('Метрики, полки, топ артистов'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => StatsScreen(
+                    copies: context.read<CollectionBloc>().state.copies,
+                    filtered: false,
+                  ),
+                ),
+              ),
             ),
           ],
         ],

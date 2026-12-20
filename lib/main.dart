@@ -5,8 +5,10 @@ import 'core/api_client.dart';
 import 'core/theme.dart' show buildVinylTheme, VinylPalette;
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/ui/login_screen.dart';
+import 'features/collection/bloc/collection_bloc.dart';
 import 'features/collection/data/copies_repository.dart';
 import 'features/collection/ui/collection_screen.dart';
+import 'features/export/bloc/export_bloc.dart';
 import 'features/search/ui/search_screen.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/ui/settings_screen.dart';
@@ -76,7 +78,19 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Блоки коллекции живут здесь, а не внутри CollectionScreen: IndexedStack
+    // держит вкладки sibling'ами, и статистике из «Профиля» нужен тот же
+    // CollectionBloc (список копий без повторной загрузки).
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => CollectionBloc(
+            repository: context.read<CopiesRepository>(),
+          )..add(const CollectionRequested()),
+        ),
+        BlocProvider(create: (_) => ExportBloc()),
+      ],
+      child: Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
@@ -107,6 +121,7 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Профиль',
           ),
         ],
+      ),
       ),
     );
   }

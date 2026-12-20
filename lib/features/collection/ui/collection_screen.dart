@@ -16,24 +16,15 @@ import '../bloc/copy_detail_bloc.dart';
 import '../models/copy.dart';
 import '../models/release_group.dart';
 import 'copy_detail_screen.dart';
-import 'stats_screen.dart';
 
 class CollectionScreen extends StatelessWidget {
   const CollectionScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (_) => CollectionBloc(
-            repository: context.read<CopiesRepository>(),
-          )..add(const CollectionRequested()),
-        ),
-        BlocProvider(create: (_) => ExportBloc()),
-      ],
-      child: const _CollectionView(),
-    );
+    // Блоки создаёт HomeShell: статистика из «Профиля» читает тот же
+    // CollectionBloc — копии не грузятся второй раз.
+    return const _CollectionView();
   }
 }
 
@@ -100,24 +91,9 @@ class _CollectionViewState extends State<_CollectionView> {
                 : 'Моя коллекция винила · ${state.copies.length}',
           ),
         ),
+        // Статистика переехала в «Профиль», настройки — вкладка «Профиль»;
+        // в AppBar остаётся только экспорт.
         actions: [
-          IconButton(
-            icon: const Icon(Icons.insights),
-            tooltip: 'Статистика',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => StatsScreen(
-                  copies: context.read<CollectionBloc>().state.copies,
-                  filtered: context.read<CollectionBloc>().state.hasActiveFilters,
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Настройки',
-            onPressed: () => Navigator.of(context).pushNamed('/settings'),
-          ),
           BlocBuilder<ExportBloc, ExportState>(
             builder: (context, exportState) {
               return IconButton(
