@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/api_client.dart';
-import 'core/theme.dart';
+import 'core/theme.dart' show buildVinylTheme, VinylPalette;
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/ui/login_screen.dart';
 import 'features/collection/data/copies_repository.dart';
 import 'features/collection/ui/collection_screen.dart';
+import 'features/search/ui/search_screen.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/ui/settings_screen.dart';
 import 'features/shelf/data/shelf_repository.dart';
@@ -52,8 +53,60 @@ class VinylApp extends StatelessWidget {
         // LoginScreen делает сам: context здесь стоит выше Navigator,
         // Navigator.of(context) отсюда не работает.
         home: authRepository.isLoggedIn
-            ? CollectionScreen()
+            ? HomeShell(settings: settings)
             : LoginScreen(username: authRepository.username),
+      ),
+    );
+  }
+}
+
+/// Три вкладки как в Discogs: коллекция, поиск полок, профиль.
+/// IndexedStack сохраняет состояние каждой вкладки между переключениями.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.settings});
+
+  final SettingsRepository settings;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          const CollectionScreen(),
+          const SearchScreen(),
+          SettingsScreen(settings: widget.settings),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: VinylPalette.surface,
+        indicatorColor: VinylPalette.accentDim,
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.album_outlined),
+            selectedIcon: Icon(Icons.album),
+            label: 'Коллекция',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.search),
+            selectedIcon: Icon(Icons.search),
+            label: 'Поиск',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Профиль',
+          ),
+        ],
       ),
     );
   }
