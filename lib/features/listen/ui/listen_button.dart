@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme.dart';
 import '../data/listen_repository.dart';
+import '../data/listen_service.dart';
 
 /// Кнопка «Слушать»: 30-секундное превью через iTunes, при неудаче —
-/// поиск в Яндекс Музыке (внешний браузер/приложение).
+/// поиск в Яндекс Музыке. Плеер общий (ListenService): второй трек
+/// глушит первый, пауза/продолжение доступны из любой кнопки.
 class ListenButton extends StatefulWidget {
   const ListenButton({super.key, required this.artist, required this.title});
 
@@ -21,12 +22,14 @@ enum _ListenState { idle, loading, playing, paused }
 
 class _ListenButtonState extends State<ListenButton> {
   final ListenRepository _repo = ListenRepository();
-  AudioPlayer? _player;
+  /// Уникальный ключ трека этой кнопки.
+  final String _key = UniqueKey().toString();
   _ListenState _state = _ListenState.idle;
 
   @override
   void dispose() {
-    _player?.dispose();
+    // Уход с экрана останавливает именно свой трек, не чужой.
+    ListenService.stopIf(_key);
     super.dispose();
   }
 
@@ -52,20 +55,9 @@ class _ListenButtonState extends State<ListenButton> {
       return;
     }
     try {
-      final player = AudioPlayer();
-      await player.setUrl(preview.previewUrl);
-      player.playerStateStream.listen((s) {
-        if (!mounted) return;
-        if (s.processingState == ProcessingState.completed) {
-          setState(() => _state = _ListenState.idle);
-        }
-      });
-      await player.play();
+      await ListenService.playPreview(_key, preview.previewUrl);
       if (!mounted) return;
-      setState(() {
-        _player = player;
-        _state = _ListenState.playing;
-      });
+      setState(() => _state = _ListenState.playing);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('${preview.artist} — ${preview.track} (превью 30 сек)'),
       ));
@@ -79,13 +71,13 @@ class _ListenButtonState extends State<ListenButton> {
   Future<void> _onTap() async {
     if (_state == _ListenState.loading) return;
     if (_state == _ListenState.playing) {
-      await _player?.pause();
+      await ListenService.pause();
       if (!mounted) return;
       setState(() => _state = _ListenState.paused);
       return;
     }
     if (_state == _ListenState.paused) {
-      await _player?.play();
+      await ListenService.resume();
       if (!mounted) return;
       setState(() => _state = _ListenState.playing);
       return;
