@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme.dart';
+import '../../listen/ui/listen_button.dart';
 import '../bloc/copy_detail_bloc.dart';
 import '../models/copy.dart';
 
@@ -343,6 +344,8 @@ class _ReleaseCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                ListenButton(
+                    artist: release.artist, title: release.title),
               ],
             ),
             if (release.tracks.isNotEmpty) ...[
