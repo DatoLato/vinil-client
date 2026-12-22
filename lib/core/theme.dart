@@ -5,6 +5,17 @@ import 'package:flutter/material.dart';
 class VinylPalette {
   const VinylPalette._();
 
+  /// AMOLED-режим: чистый чёрный вместо графита. Переключается в «Профиле»,
+  /// тема перестраивается через [themeChanged].
+  static bool amoled = false;
+  static final ValueNotifier<bool> themeChanged = ValueNotifier(false);
+
+  static void setAmoled(bool value) {
+    if (value == amoled) return;
+    amoled = value;
+    themeChanged.value = value;
+  }
+
   static const background = Color(0xFF121212);
   static const surface = Color(0xFF1E1C1A);
   static const surfaceVariant = Color(0xFF2A2622);
@@ -19,7 +30,15 @@ class VinylPalette {
 /// Тёмная тема приложения. Стили карточек и полей задаются в виджетах
 /// через VinylPalette — так не зависим от переименований в ThemeData
 /// между версиями Flutter.
-ThemeData buildVinylTheme() {
+ThemeData buildVinylTheme({bool amoled = false}) {
+  // В AMOLED-режиме чёрный фон экономит батарею OLED-экранов: поверхности
+  // едва подсвечены, чтобы карточки читались на чистом чёрном.
+  final background =
+      amoled ? const Color(0xFF000000) : VinylPalette.background;
+  final surface = amoled ? const Color(0xFF0C0A09) : VinylPalette.surface;
+  final surfaceVariant =
+      amoled ? const Color(0xFF1A1613) : VinylPalette.surfaceVariant;
+
   final scheme = ColorScheme.fromSeed(
     seedColor: VinylPalette.accent,
     brightness: Brightness.dark,
@@ -27,9 +46,9 @@ ThemeData buildVinylTheme() {
     onPrimary: const Color(0xFF201409),
     secondary: VinylPalette.accentDim,
     onSecondary: VinylPalette.textPrimary,
-    surface: VinylPalette.surface,
+    surface: surface,
     onSurface: VinylPalette.textPrimary,
-    surfaceVariant: VinylPalette.surfaceVariant,
+    surfaceVariant: surfaceVariant,
     onSurfaceVariant: VinylPalette.textSecondary,
     error: VinylPalette.error,
     onError: const Color(0xFF2A0E0E),
@@ -38,16 +57,17 @@ ThemeData buildVinylTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: VinylPalette.background,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: VinylPalette.background,
+    scaffoldBackgroundColor: background,
+    cardTheme: CardThemeData(color: surface, elevation: 0),
+    appBarTheme: AppBarTheme(
+      backgroundColor: background,
       foregroundColor: VinylPalette.textPrimary,
       elevation: 0,
       centerTitle: false,
     ),
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: VinylPalette.surfaceVariant,
-      contentTextStyle: TextStyle(color: VinylPalette.textPrimary),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: surfaceVariant,
+      contentTextStyle: const TextStyle(color: VinylPalette.textPrimary),
       behavior: SnackBarBehavior.floating,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(

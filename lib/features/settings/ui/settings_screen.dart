@@ -21,11 +21,21 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool? _isPublic;
   bool _busy = false;
+  SettingsRepository? _localSettings;
 
   @override
   void initState() {
     super.initState();
     _loadPublic();
+    _ensureSettings();
+  }
+
+  /// Настройки приходят сверху при логине; на маршруте /settings их может
+  /// не быть — тогда читаем хранилище напрямую один раз.
+  Future<void> _ensureSettings() async {
+    if (widget.settings != null || _localSettings != null) return;
+    _localSettings = await SettingsRepository.load();
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadPublic() async {
@@ -107,6 +117,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   '@${context.watch<AuthRepository>().username}'),
               value: _isPublic ?? false,
               onChanged: _busy ? null : _togglePublic,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Чёрный фон (AMOLED)'),
+              subtitle: const Text('Экономит батарею OLED-экранов'),
+              value: VinylPalette.amoled,
+              onChanged: (v) {
+                VinylPalette.setAmoled(v);
+                final repo = widget.settings ?? _localSettings;
+                repo?.setAmoled(v);
+              },
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,

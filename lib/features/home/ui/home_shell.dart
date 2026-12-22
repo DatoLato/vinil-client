@@ -47,7 +47,8 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         bottomNavigationBar: NavigationBar(
-          backgroundColor: VinylPalette.surface,
+          // В AMOLED-режиме навбар становится чёрным вместе с темой.
+          backgroundColor: Theme.of(context).colorScheme.surface,
           indicatorColor: VinylPalette.accentDim,
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),

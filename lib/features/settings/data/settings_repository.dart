@@ -13,6 +13,7 @@ class SettingsRepository {
 
   static const _authTokenKey = 'auth_token';
   static const _authUsernameKey = 'auth_username';
+  static const _amoledKey = 'amoled';
 
   final SharedPreferences _prefs;
 
@@ -31,6 +32,13 @@ class SettingsRepository {
 
   Future<void> setAuthUsername(String username) =>
       _prefs.setString(_authUsernameKey, username);
+
+  // ---------- Внешний вид ----------
+
+  /// Чёрный фон (AMOLED) — по умолчанию выключен.
+  bool get amoled => _prefs.getBool(_amoledKey) ?? false;
+
+  Future<void> setAmoled(bool value) => _prefs.setBool(_amoledKey, value);
 
   /// Полный выход: токен и имя.
   Future<void> clearAuth() async {

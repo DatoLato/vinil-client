@@ -10,6 +10,7 @@ import '../../../core/ui/states.dart';
 import '../../../core/api_client.dart';
 import '../../feed/data/feed_repository.dart';
 import '../data/shelf_repository.dart';
+import '../../listen/ui/listen_button.dart';
 
 class PublicShelfScreen extends StatefulWidget {
   const PublicShelfScreen({super.key, required this.username});
@@ -305,6 +306,11 @@ class _PublicTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            // Превью 30 секунд и переход в Яндекс Музыку — прямо с чужой полки.
+            ListenButton(
+                artist: release?.artist ?? '',
+                title: release?.title ?? copy.barcode),
+            const SizedBox(width: 4),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [

@@ -98,10 +98,14 @@ class _SearchScreenState extends State<SearchScreen> {
                             title: 'Полок не нашлось',
                             message:
                                 'Таких пользователей нет, либо их полки ещё не открыты')
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            itemCount: _results.length,
-                            itemBuilder: (context, i) {
+                        : RefreshIndicator(
+                            onRefresh: () async {
+                              await _search(_controller.text);
+                            },
+                            child: ListView.builder(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              itemCount: _results.length,
+                              itemBuilder: (context, i) {
                               final shelf = _results[i];
                               return Card(
                                 color: VinylPalette.surface,
@@ -140,6 +144,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ),
                               );
                             },
+                          ),
                           ),
           ),
         ],

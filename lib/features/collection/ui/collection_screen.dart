@@ -80,16 +80,74 @@ class _CollectionViewState extends State<_CollectionView> {
     });
   }
 
+  /// Свайп вправо: подтверждение удаления копии.
+  Future<void> _confirmDelete(VinylCopy copy) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить пластинку?'),
+        content: Text(
+            '"${copy.title.isEmpty ? (copy.barcode ?? 'без баркода') : copy.title}" '
+            'будет удалена из коллекции безвозвратно.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Удалить',
+                  style: TextStyle(color: VinylPalette.error))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<CopiesRepository>().delete(copy.id);
+      if (!mounted) return;
+      context.read<CollectionBloc>().add(const CollectionRefreshed());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось удалить пластинку')));
+    }
+  }
+
+  /// Свайп влево: wanted ↔ owned. for_sale → wanted.
+  Future<void> _toggleWanted(VinylCopy copy) async {
+    final next = copy.status == 'wanted' ? 'owned' : 'wanted';
+    try {
+      await context.read<CopiesRepository>().update(copy.id, {'status': next});
+      if (!mounted) return;
+      context.read<CollectionBloc>().add(const CollectionRefreshed());
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(next == 'wanted'
+              ? 'Перенесено в «Хочу»'
+              : 'Возвращено в коллекцию')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось изменить статус')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: BlocBuilder<CollectionBloc, CollectionState>(
-          builder: (context, state) => Text(
-            state.copies.isEmpty
-                ? 'Моя коллекция винила'
-                : 'Моя коллекция винила · ${state.copies.length}',
-          ),
+          builder: (context, state) {
+            final n = state.copies.length;
+            switch (state.filters.status) {
+              case 'wanted':
+                return Text(n == 0 ? 'В «Хочу»' : 'В «Хочу» · $n');
+              case 'owned':
+                return Text(n == 0 ? 'В коллекции' : 'В коллекции · $n');
+              default:
+                return Text(n == 0
+                    ? 'Моя коллекция винила'
+                    : 'Моя коллекция винила · $n');
+            }
+          },
         ),
         // Статистика переехала в «Профиль», настройки — вкладка «Профиль»;
         // в AppBar остаётся только экспорт.
@@ -116,6 +174,43 @@ class _CollectionViewState extends State<_CollectionView> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: BlocBuilder<CollectionBloc, CollectionState>(
+              builder: (context, state) {
+                final status = state.filters.status;
+                return SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                        value: 'all',
+                        label: Text('Все'),
+                        icon: Icon(Icons.view_list_outlined, size: 18)),
+                    ButtonSegment(
+                        value: 'owned',
+                        label: Text('Коллекция'),
+                        icon: Icon(Icons.album_outlined, size: 18)),
+                    ButtonSegment(
+                        value: 'wanted',
+                        label: Text('Хочу'),
+                        icon: Icon(Icons.bookmark_add_outlined, size: 18)),
+                  ],
+                  selected: {
+                    status == 'wanted'
+                        ? 'wanted'
+                        : status == 'owned'
+                            ? 'owned'
+                            : 'all'
+                  },
+                  showSelectedIcon: false,
+                  onSelectionChanged: (sel) {
+                    final s = sel.first;
+                    context.read<CollectionBloc>().add(
+                        CollectionStatusChanged(s == 'all' ? null : s));
+                  },
+                );
+              },
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
@@ -220,6 +315,15 @@ class _CollectionViewState extends State<_CollectionView> {
                         ..add(const CollectionShelfChanged(null)),
                     );
                   }
+                  if (state.filters.status == 'wanted') {
+                    return const VinylEmptyState(
+                      icon: Icons.bookmark_add_outlined,
+                      title: 'В «Хочу» пусто',
+                      message:
+                          'Добавляйте релизы с чужих полок кнопкой «Хочу» '
+                          'или переносите пластинки свайпом',
+                    );
+                  }
                   return VinylEmptyState(
                     icon: Icons.album,
                     title: 'Коллекция пуста',
@@ -245,14 +349,37 @@ class _CollectionViewState extends State<_CollectionView> {
                         final group = groups[index];
                         if (group.copies.length == 1) {
                           final copy = group.copies.first;
-                          return _CopyTile(
-                            copy: copy,
-                            onTap: () => _openDetail(copy),
+                          return Dismissible(
+                            key: ValueKey('copy-${copy.id}'),
+                            background: const _SwipeBackground(
+                                color: VinylPalette.error,
+                                icon: Icons.delete_outline,
+                                alignEnd: false),
+                            secondaryBackground: const _SwipeBackground(
+                                color: VinylPalette.accentDim,
+                                icon: Icons.swap_horiz,
+                                alignEnd: true),
+                            // Не dismiss'им: действие выполняет работу, список
+                            // обновится через CollectionRefreshed.
+                            confirmDismiss: (direction) async {
+                              if (direction == DismissDirection.startToEnd) {
+                                await _confirmDelete(copy);
+                              } else {
+                                await _toggleWanted(copy);
+                              }
+                              return false;
+                            },
+                            child: _CopyTile(
+                              copy: copy,
+                              onTap: () => _openDetail(copy),
+                            ),
                           );
                         }
                         return _ReleaseGroupTile(
                           group: group,
                           onTapCopy: _openDetail,
+                          onSwipeDelete: _confirmDelete,
+                          onSwipeToggle: _toggleWanted,
                         );
                       },
                     );
@@ -391,10 +518,17 @@ class RadioGroupTile<T> extends StatelessWidget {
 }
 
 class _ReleaseGroupTile extends StatefulWidget {
-  const _ReleaseGroupTile({required this.group, required this.onTapCopy});
+  const _ReleaseGroupTile({
+    required this.group,
+    required this.onTapCopy,
+    required this.onSwipeDelete,
+    required this.onSwipeToggle,
+  });
 
   final ReleaseGroup group;
   final void Function(VinylCopy) onTapCopy;
+  final Future<void> Function(VinylCopy) onSwipeDelete;
+  final Future<void> Function(VinylCopy) onSwipeToggle;
 
   @override
   State<_ReleaseGroupTile> createState() => _ReleaseGroupTileState();
@@ -544,6 +678,8 @@ class _ReleaseGroupTileState extends State<_ReleaseGroupTile> {
                     copy: copy,
                     index: index,
                     onTap: () => widget.onTapCopy(copy),
+                    onDelete: widget.onSwipeDelete,
+                    onToggle: widget.onSwipeToggle,
                   ),
               ],
             ),
@@ -559,11 +695,15 @@ class _InstanceRow extends StatelessWidget {
     required this.copy,
     required this.index,
     required this.onTap,
+    required this.onDelete,
+    required this.onToggle,
   });
 
   final VinylCopy copy;
   final int index;
   final VoidCallback onTap;
+  final Future<void> Function(VinylCopy) onDelete;
+  final Future<void> Function(VinylCopy) onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -573,7 +713,25 @@ class _InstanceRow extends StatelessWidget {
         '${copy.conditionMedia ?? '—'}/${copy.conditionSleeve ?? '—'}',
     ].join(' · ');
 
-    return InkWell(
+    return Dismissible(
+      key: ValueKey('copy-${copy.id}'),
+      background: const _SwipeBackground(
+          color: VinylPalette.error,
+          icon: Icons.delete_outline,
+          alignEnd: false),
+      secondaryBackground: const _SwipeBackground(
+          color: VinylPalette.accentDim,
+          icon: Icons.swap_horiz,
+          alignEnd: true),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          await onDelete(copy);
+        } else {
+          await onToggle(copy);
+        }
+        return false;
+      },
+      child: InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
@@ -614,6 +772,34 @@ class _InstanceRow extends StatelessWidget {
           ],
         ),
       ),
+      ),
+    );
+  }
+}
+
+/// Фон свайпа: сплошная плашка с иконкой на стороне начала движения.
+class _SwipeBackground extends StatelessWidget {
+  const _SwipeBackground({
+    required this.color,
+    required this.icon,
+    required this.alignEnd,
+  });
+
+  final Color color;
+  final IconData icon;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Icon(icon, color: VinylPalette.textPrimary),
     );
   }
 }
