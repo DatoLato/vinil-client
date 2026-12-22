@@ -28,6 +28,10 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
   /// discogs_id релизов, которые уже добавлены в «Хочу» в этой сессии.
   final Set<String> _added = {};
 
+  /// Мои копии: discogs_id → мой статус (owned/wanted/...). Кнопка «Хочу»
+  /// должна смотреть на СВОЮ коллекцию, а не на статусы чужих пластинок.
+  Map<String, String> _mine = {};
+
   @override
   void initState() {
     super.initState();
@@ -42,9 +46,15 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
     try {
       final copies =
           await context.read<ShelfRepository>().getCopies(widget.username);
+      final mine = await context.read<CopiesRepository>().list();
       if (!mounted) return;
       setState(() {
         _copies = copies;
+        _mine = {
+          for (final c in mine)
+            if ((c.release?.discogsId ?? '').isNotEmpty)
+              c.release!.discogsId!: c.status,
+        };
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -67,11 +77,23 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
     if (id.isEmpty || int.tryParse(id) == null || _busy) return;
     setState(() => _busy = true);
     try {
-      await context.read<CopiesRepository>().addWanted(int.parse(id));
+      final result =
+          await context.read<CopiesRepository>().addWanted(int.parse(id));
       if (!mounted) return;
-      setState(() => _added.add(id));
+      setState(() {
+        if (result.status == 'owned') {
+          // Сервер вернул существующую копию: релиз уже в коллекции.
+          _mine[id] = 'owned';
+        } else {
+          _added.add(id);
+        }
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Добавлено в «Хочу»')),
+        SnackBar(
+          content: Text(result.status == 'owned'
+              ? 'Уже есть в вашей коллекции'
+              : 'Добавлено в «Хочу»'),
+        ),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -110,6 +132,7 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
                             group: groups[index],
                             onWant: _want,
                             added: _added,
+                            mine: _mine,
                           ),
                         );
                       }),
@@ -120,11 +143,17 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
 
 class _PublicTile extends StatelessWidget {
   const _PublicTile(
-      {required this.group, required this.onWant, required this.added});
+      {required this.group,
+      required this.onWant,
+      required this.added,
+      required this.mine});
 
   final ReleaseGroup group;
   final void Function(VinylCopy) onWant;
   final Set<String> added;
+
+  /// Мои статусы релизов: owned/wanted — кнопка неактивна и подписана.
+  final Map<String, String> mine;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +166,11 @@ class _PublicTile extends StatelessWidget {
       if ((release?.year ?? '').isNotEmpty) release!.year!,
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     final releaseId = release?.discogsId ?? '';
-    final wanted = added.contains(releaseId) || copy.status == 'wanted';
+    // Статус КОПИИ ВЛАДЕЛЬЦА полки к моей кнопке отношения не имеет.
+    final mineStatus = mine[releaseId];
+    final owned = mineStatus == 'owned';
+    final wanted = !owned &&
+        (added.contains(releaseId) || mineStatus == 'wanted');
 
     return Card(
       color: VinylPalette.surface,
@@ -229,10 +262,19 @@ class _PublicTile extends StatelessWidget {
                           fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 FilledButton.tonalIcon(
-                  onPressed: wanted ? null : () => onWant(copy),
-                  icon: Icon(wanted ? Icons.check : Icons.bookmark_add_outlined,
+                  onPressed: wanted || owned ? null : () => onWant(copy),
+                  icon: Icon(
+                      owned
+                          ? Icons.check_circle
+                          : wanted
+                              ? Icons.check
+                              : Icons.bookmark_add_outlined,
                       size: 16),
-                  label: Text(wanted ? 'В «Хочу»' : 'Хочу'),
+                  label: Text(owned
+                      ? 'В коллекции'
+                      : wanted
+                          ? 'В «Хочу»'
+                          : 'Хочу'),
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 10),

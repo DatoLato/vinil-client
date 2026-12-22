@@ -3,19 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../collection/bloc/collection_bloc.dart';
 import '../../collection/ui/stats_screen.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vinyl_client/core/api_client.dart';
 import '../../../core/theme.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/ui/login_screen.dart';
-import '../../shelf/ui/public_shelf_screen.dart';
 import '../data/settings_repository.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({super.key, this.settings});
 
-  final SettingsRepository settings;
+  final SettingsRepository? settings;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -59,46 +56,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _loadPublic();
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  void _shareShelf() {
-    final username = context.read<AuthRepository>().username;
-    Clipboard.setData(ClipboardData(
-        text: 'Моя коллекция винила — открой полку @$username '
-            'в Vinyl Catalog (настройки → Открыть полку)'));
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Приглашение скопировано')));
-  }
-
-  Future<void> _openShelf() async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Открыть полку'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'имя пользователя'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Открыть'),
-          ),
-        ],
-      ),
-    );
-    if (result != null && result.isNotEmpty && mounted) {
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => PublicShelfScreen(username: result),
-      ));
     }
   }
 
@@ -150,21 +107,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   '@${context.watch<AuthRepository>().username}'),
               value: _isPublic ?? false,
               onChanged: _busy ? null : _togglePublic,
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading:
-                  const Icon(Icons.ios_share, color: VinylPalette.accentDim),
-              title: const Text('Поделиться полкой'),
-              subtitle: const Text('Скопировать приглашение'),
-              onTap: _shareShelf,
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.search, color: VinylPalette.accentDim),
-              title: const Text('Открыть полку'),
-              subtitle: const Text('Посмотреть коллекцию другого человека'),
-              onTap: _openShelf,
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,

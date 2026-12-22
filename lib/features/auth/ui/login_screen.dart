@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/theme.dart';
-import '../../collection/ui/collection_screen.dart';
+import '../../home/ui/home_shell.dart';
 import '../data/auth_repository.dart';
 
 /// Вход и регистрация в одном экране: переключатель режимов сверху.
@@ -49,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
         widget.onLoggedIn!();
       } else {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const CollectionScreen()),
+          MaterialPageRoute(builder: (_) => const HomeShell()),
         );
       }
     } on ApiException catch (e) {
