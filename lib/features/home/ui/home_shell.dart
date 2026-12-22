@@ -6,10 +6,11 @@ import '../../collection/bloc/collection_bloc.dart';
 import '../../collection/data/copies_repository.dart';
 import '../../collection/ui/collection_screen.dart';
 import '../../export/bloc/export_bloc.dart';
+import '../../feed/ui/feed_screen.dart';
 import '../../search/ui/search_screen.dart';
 import '../../settings/ui/settings_screen.dart';
 
-/// Три вкладки как в Discogs: коллекция, поиск полок, профиль.
+/// Вкладки как в Discogs: коллекция, поиск полок, лента подписок, профиль.
 /// IndexedStack сохраняет состояние каждой вкладки между переключениями.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -41,6 +42,7 @@ class _HomeShellState extends State<HomeShell> {
           children: [
             const CollectionScreen(),
             const SearchScreen(),
+            const FeedScreen(),
             const SettingsScreen(),
           ],
         ),
@@ -59,6 +61,11 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.search),
               selectedIcon: Icon(Icons.search),
               label: 'Поиск',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.rss_feed_outlined),
+              selectedIcon: Icon(Icons.rss_feed),
+              label: 'Лента',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

@@ -8,6 +8,7 @@ import '../../collection/models/copy.dart';
 import '../../collection/models/release_group.dart';
 import '../../../core/ui/states.dart';
 import '../../../core/api_client.dart';
+import '../../feed/data/feed_repository.dart';
 import '../data/shelf_repository.dart';
 
 class PublicShelfScreen extends StatefulWidget {
@@ -24,6 +25,8 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
   String? _error;
   bool _loading = true;
   bool _busy = false;
+  bool _subscribed = false;
+  bool _subBusy = false;
 
   /// discogs_id релизов, которые уже добавлены в «Хочу» в этой сессии.
   final Set<String> _added = {};
@@ -47,8 +50,16 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
       final copies =
           await context.read<ShelfRepository>().getCopies(widget.username);
       final mine = await context.read<CopiesRepository>().list();
+      bool subscribed = false;
+      try {
+        subscribed =
+            await context.read<FeedRepository>().isSubscribed(widget.username);
+      } catch (_) {
+        // Состояние подписки — необязательное украшение: полка важнее.
+      }
       if (!mounted) return;
       setState(() {
+        _subscribed = subscribed;
         _copies = copies;
         _mine = {
           for (final c in mine)
@@ -109,10 +120,52 @@ class _PublicShelfScreenState extends State<PublicShelfScreen> {
     }
   }
 
+  Future<void> _toggleSubscription() async {
+    if (_subBusy) return;
+    setState(() => _subBusy = true);
+    try {
+      final feed = context.read<FeedRepository>();
+      if (_subscribed) {
+        await feed.unsubscribe(widget.username);
+      } else {
+        await feed.subscribe(widget.username);
+      }
+      if (!mounted) return;
+      setState(() => _subscribed = !_subscribed);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_subscribed
+            ? 'Подписка оформлена: события в «Ленте»'
+            : 'Вы отписались'),
+      ));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.friendly)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('не удалось изменить подписку')),
+      );
+    } finally {
+      if (mounted) setState(() => _subBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Полка ${widget.username}')),
+      appBar: AppBar(
+        title: Text('Полка ${widget.username}'),
+        actions: [
+          IconButton(
+            icon: Icon(_subscribed
+                ? Icons.person_remove
+                : Icons.person_add_alt_1),
+            tooltip: _subscribed ? 'Отписаться' : 'Подписаться',
+            onPressed: _loading ? null : _toggleSubscription,
+          ),
+        ],
+      ),
       body: _loading
           ? const VinylSkeletonList()
           : _error != null

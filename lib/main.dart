@@ -6,6 +6,7 @@ import 'core/theme.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/ui/login_screen.dart';
 import 'features/collection/data/copies_repository.dart';
+import 'features/feed/data/feed_repository.dart';
 import 'features/home/ui/home_shell.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/ui/settings_screen.dart';
@@ -33,12 +34,14 @@ class VinylApp extends StatelessWidget {
     final copiesRepository = CopiesRepository(api);
     final authRepository = AuthRepository(api, settings);
     final shelfRepository = ShelfRepository(api);
+    final feedRepository = FeedRepository(api);
 
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: copiesRepository),
         RepositoryProvider.value(value: authRepository),
         RepositoryProvider.value(value: shelfRepository),
+        RepositoryProvider.value(value: feedRepository),
       ],
       // Провайдеры стоят ВЫШЕ MaterialApp — значит, видны во всех маршрутах:
       // home, /settings и любых Navigator.push, включая ScanScreen.
