@@ -250,10 +250,13 @@ class _CopyDetailScreenState extends State<CopyDetailScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _barcode,
+                readOnly: true,
                 decoration: const InputDecoration(
-                  labelText: 'Баркод',
+                  labelText: 'Баркод (заполняется сканером)',
                   hintText: '19075801121',
                   border: OutlineInputBorder(),
+                  // Подсказка: поле нельзя редактировать вручную.
+                  suffixIcon: Icon(Icons.lock_outline, size: 18),
                 ),
               ),
               const SizedBox(height: 12),
