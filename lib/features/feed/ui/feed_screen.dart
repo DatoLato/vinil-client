@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/states.dart';
+import '../../shelf/ui/public_shelf_screen.dart';
 import '../data/feed_repository.dart';
 
 /// Относительное время: «только что», «5 мин назад», «3 ч назад», «2 д назад».
@@ -103,9 +104,15 @@ class _FeedTile extends StatelessWidget {
       elevation: 0,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+              builder: (_) => PublicShelfScreen(username: item.username)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
           children: [
             thumb == null
                 ? Container(
@@ -180,6 +187,7 @@ class _FeedTile extends StatelessWidget {
                 size: 20, color: VinylPalette.accentDim),
           ],
         ),
+      ),
       ),
     );
   }
